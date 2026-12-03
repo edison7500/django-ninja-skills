@@ -9,6 +9,8 @@
 
 本项目旨在提供一份使用 Python 3.10+ 类型提示和 Pydantic 开发 RESTful API 的全面指南。它专注于掌握 [Django Ninja](https://django-ninja.dev/) 的三大支柱：异步并发、自动化文档和严格的类型安全。
 
+示例基于 Django Ninja 1.8 和 Pydantic 2。参见[技能说明](SKILL.md)和[版本与升级须知](references/version-upgrades.md)。
+
 ## 🚀 核心能力
 
 1. 高级数据处理
@@ -30,8 +32,8 @@
 | 类别 | 标准操作程序 | 
 |---	|---	|
 | 设计 | 模式优先：始终定义 Pydantic Schemas 用于数据交换。|
-| 并发 | 异步集成：对于 I/O 密集型视图优先使用 ```async def``` 并使用 Django 5.0+ ORM。|
-| 错误 | 标准化契约：使用 ```ninja.errors.HttpError``` 确保一致的错误响应。|
+| 并发 | 当依赖支持异步时使用异步视图，并预加载响应所需的关联数据。|
+| 错误 | 保持 API 的错误格式一致，并在 `response=` 中声明自定义状态码。|
 | 安全 | 注入保护：通过 ```Router``` 或 ```NinjaAPI``` 中的 ```auth``` 参数强制执行身份验证。 |
 | 整洁代码 | 命名约定：在 Schema 类后面添加 ```In``` 或 ```Out``` 后缀（例如：```UserIn```, ```UserOut```）。 |
 | 结构 | 瘦视图：将逻辑保留在专门的 ```services.py``` 层中，而非 API 处理程序中。| 
@@ -44,7 +46,10 @@
 * 📂 [Async CRUD](snippets/crud_async.py)：async def 和现代 Django ORM 调用的模式。
 * 📂 [Authentication](snippets/auth.py)：APIKey、JWT 和基于依赖的安全性实现。
 * 📂 [JWT 认证 (Ninja-JWT)](snippets/ninja_jwt.py)：高级 JWT 实现模式。
-* 📂 [CSRF 保护](snippets/csrf.py)：CSRF 免除和验证模式。
-* 📂 [Quality Benchmarks](snippets/comparison.py)：反模式与优化代码之间的对比。
+* 📂 [CSRF 保护](snippets/csrf.py)涵盖会话认证和 CSRF 令牌初始化。
+* 📂 [分页](snippets/pagination.py)和[限流](snippets/throttles.py)涵盖列表接口和请求速率限制。
+* 📂 [接口示例](snippets/comparison.py)涵盖响应契约、同步与异步视图，以及按对象归属校验访问权限。
+* 📂 [项目接入](references/project-integration.md)涵盖 URLconf、路由挂载、命名路由和 API 版本管理。
+* 📂 [文件上传](snippets/uploads.py)、[错误契约](references/error-contracts.md)和[测试](references/testing.md)涵盖 multipart 请求、异常处理以及 HTTP 和 OpenAPI 验证。
 
 ---

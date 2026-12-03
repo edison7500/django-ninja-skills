@@ -1,79 +1,75 @@
-from typing import List
-from ninja import api
-from ninja.pagination import paginate
-from .models import User
+"""Mount this router to try the built-in and custom paginators."""
+
+from typing import Any
+
+from ninja import Field, Router, Schema
+from ninja.pagination import (
+    AsyncPaginationBase,
+    CursorPagination,
+    LimitOffsetPagination,
+    PageNumberPagination,
+    paginate,
+)
+
+from .models import Product
+from .schemas import ProductOut
+
+router = Router(tags=["Pagination"])
 
 
-# 1. To apply pagination to a function - just apply paginate decorator:
-@api.get("/users", response=List[UserSchema])
-@paginate
-def list_users(request):
-    return User.objects.all()
+@router.get("/offset", response=list[ProductOut])
+@paginate(LimitOffsetPagination, max_limit=100)
+def list_by_offset(request):
+    """Use limit and offset to return items and count."""
+    return Product.objects.select_related("category").order_by("pk")
 
 
-# 2. LimitOffsetPagination (default)
-from ninja.pagination import paginate, LimitOffsetPagination
+@router.get("/page", response=list[ProductOut])
+@paginate(PageNumberPagination, page_size=20, max_page_size=100)
+def list_by_page(request):
+    """Use page and page_size to return items and count."""
+    return Product.objects.select_related("category").order_by("pk")
 
 
-@api.get("/users", response=List[UserSchema])
-@paginate(LimitOffsetPagination)
-def list_users(request):
-    return User.objects.all()
+@router.get("/cursor", response=list[ProductOut])
+@paginate(CursorPagination, ordering=("-pk",), page_size=20, max_page_size=100)
+async def list_by_cursor(request):
+    """Follow the next and previous URLs to navigate results."""
+    return Product.objects.select_related("category")
 
 
-# 3. PageNumberPagination
-from ninja.pagination import paginate, PageNumberPagination
+class SkipPagination(AsyncPaginationBase):
+    page_size = 5
 
-
-@api.get("/users", response=List[UserSchema])
-@paginate(PageNumberPagination)
-def list_users(request):
-    return User.objects.all()
-
-
-# 4. CursorPagination
-from ninja.pagination import paginate, CursorPagination
-
-
-@api.get("/events", response=List[EventSchema])
-@paginate(CursorPagination)
-def list_events(request):
-    return Event.objects.all()
-
-
-# 5. Accessing paginator parameters in view function
-@api.get("/someview")
-@paginate(pass_parameter="pagination_info")
-def someview(request, **kwargs):
-    page = kwargs["pagination_info"].page
-    return ...
-
-
-# 6. Creating Custom Pagination Class
-from ninja.pagination import paginate, PaginationBase
-from ninja import Schema
-
-
-class CustomPagination(PaginationBase):
-    # only `skip` param, defaults to 5 per page
     class Input(Schema):
-        skip: int
+        skip: int = Field(0, ge=0)
 
     class Output(Schema):
-        items: List[Any]  # `items` is a default attribute
+        items: list[Any]
         total: int
         per_page: int
 
-    def paginate_queryset(self, queryset, pagination: Input, **params):
-        skip = pagination.skip
+    def paginate_queryset(self, queryset, pagination: Input, request, **params):
+        start = pagination.skip
         return {
-            "items": queryset[skip : skip + 5],
+            "items": queryset[start : start + self.page_size],
             "total": queryset.count(),
-            "per_page": 5,
+            "per_page": self.page_size,
+        }
+
+    async def apaginate_queryset(self, queryset, pagination: Input, request, **params):
+        start = pagination.skip
+        return {
+            "items": [
+                product async for product in queryset[start : start + self.page_size]
+            ],
+            "total": await queryset.acount(),
+            "per_page": self.page_size,
         }
 
 
-@api.get("/users", response=List[UserSchema])
-@paginate(CustomPagination)
-def list_users(request):
-    return User.objects.all()
+@router.get("/custom", response=list[ProductOut])
+@paginate(SkipPagination)
+async def list_by_skip(request):
+    """Skip the requested number of products and return up to five items."""
+    return Product.objects.select_related("category").order_by("pk")

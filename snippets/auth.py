@@ -1,67 +1,34 @@
-from django.contrib.auth.models import User
+"""Authenticate a service by API key and authorize a session user by role."""
+
+from django.conf import settings
 from django.http import HttpRequest
-from ninja.security import APIKeyHeader, HttpBearer
-from ninja.errors import HttpError
-from typing import Optional
+from django.utils.crypto import constant_time_compare
+from ninja import Router
+from ninja.errors import AuthorizationError
+from ninja.security import APIKeyHeader, django_auth
 
 
-# 1. API Key Authentication (e.g., for Internal Service-to-Service)
 class ApiKeyAuth(APIKeyHeader):
-    param_name: str = "X-API-Key"
+    param_name = "X-API-Key"
 
-    def authenticate(self, request: HttpRequest, key: str) -> Optional[str]:
-        # In production, fetch this from settings or a database
-        if key == "super-secret-internal-key":
-            return key
+    def authenticate(self, request: HttpRequest, key: str | None) -> str | None:
+        # Load INTERNAL_API_KEY from the deployment's secret store in settings.py.
+        expected_key = getattr(settings, "INTERNAL_API_KEY", "")
+        if key and expected_key and constant_time_compare(key, expected_key):
+            return "internal-service"
         return None
 
 
-# 2. JWT / Bearer Token Authentication (Standard Web Auth)
-class JWTAuth(HttpBearer):
-    def authenticate(self, request: HttpRequest, token: str) -> Optional[User]:
-        """
-        Logic to decode JWT and return a User object.
-        Ninja automatically attaches the return value to 'request.auth'.
-        """
-        try:
-            # Placeholder for JWT decoding logic (e.g., using PyJWT)
-            # user = decode_token_and_get_user(token)
-            user = User.objects.get(username="demo_user")  # Mock for example
-            return user
-        except Exception:
-            # Returning None triggers a 401 Unauthorized
-            return None
+router = Router(auth=ApiKeyAuth())
 
 
-# 3. Role-Based Access Control (RBAC) Pattern
-class RoleChecker:
-    def __init__(self, role: str):
-        self.role = role
-
-    def __call__(self, request: HttpRequest):
-        # Assumes user is already authenticated by another provider
-        user = request.auth
-        if not user or not user.is_authenticated:
-            raise HttpError(401, "Authentication required")
-
-        if self.role == "admin" and not user.is_staff:
-            raise HttpError(403, "Admin privileges required")
-
-        return user
+@router.get("/internal")
+def internal(request):
+    return {"service": request.auth}
 
 
-# --- USAGE EXAMPLES ---
-
-# Case A: Global Router Auth
-# from ninja import Router
-# router = Router(auth=JWTAuth())
-
-# Case B: Per-Endpoint Auth Override
-# @router.get("/secret", auth=ApiKeyAuth())
-# def secret_data(request):
-#     return {"data": "confidential"}
-
-# Case C: Multiple Auth Methods (OR logic)
-# @router.get("/flexible", auth=[JWTAuth(), ApiKeyAuth()])
-# def flexible_auth(request):
-#     return {"user": str(request.auth)}
+@router.get("/staff", auth=django_auth)
+def staff(request):
+    if not request.auth.is_staff:
+        raise AuthorizationError(message="Staff privileges required")
+    return {"staff": True}

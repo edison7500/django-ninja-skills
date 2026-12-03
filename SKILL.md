@@ -1,88 +1,32 @@
 ---
 name: django-ninja-skills
-description: Expert guidance for high-performance Django API development using Django Ninja.
+description: Build, review, test, and upgrade Django Ninja APIs. Use for NinjaAPI and Router integration, request parsing and uploads, schema and error contracts, Django ORM integration, filtering, pagination, authentication, or OpenAPI in a Django Ninja project.
 ---
 
 # Django Ninja Skills
 
-## Overview
+## Match the project
 
-This skill provides expert-level guidance for building RESTful APIs using **Python 3.10+ type hints** and **Pydantic**. It focuses on leveraging Django Ninja's core strengths: **Asynchronous support (Async)**, **Automatic OpenAPI/Swagger generation**, and **Type-safe data validation**.
+- Check the project's Python, Django, `django-ninja`, and Pydantic versions in its dependency files and lockfile. Follow its existing router, URL, authentication, and test conventions. The examples target Django Ninja 1.8 with Pydantic 2 and use Python 3.10+ syntax.
+- Use the [project integration guide](references/project-integration.md) when mounting routers in Django's URLconf, changing named routes, or exposing API versions side by side.
+- Check [version and upgrade notes](references/version-upgrades.md) when choosing a version-dependent API, migrating an existing app, or documenting an outgoing webhook. Use the [official documentation index](https://django-ninja.dev/llms.txt) to find the relevant guide and confirm version-sensitive behavior against the installed release.
 
-## Core Competencies
+## Build the API contract
 
-**1. Input Parsing & Validation:**
-- **Parameter Handling**: Using type hints for Path, Query, Header, and Cookie parameters.
-- **Request Body**: Defining complex payloads using Pydantic Schemas.
-- **Data Ingestion**: Managing Form data, file uploads, and multi-part requests.
+- Put operations on the app's `Router` and mount it on the project's `NinjaAPI`. Declare where inputs come from with `Query[...]`, `Header[...]`, `Form[...]`, or `File[...]`. Use the [upload examples](snippets/uploads.py) for multipart form fields or structured JSON parts. Preserve existing parameter names, status codes, and error shapes unless the task calls for a contract change.
+- Configure model-backed schemas with `ModelSchema`, `class Meta`, and an explicit field list. Declare request and response fields independently when exposure or validation differs. For PATCH, choose `PatchDict[InputSchema]` when fields can accept `null`, or `Body[TypedDict]` with optional keys when omitted fields and explicit `null` require different validation. With a Pydantic patch schema, use `model_dump(exclude_unset=True)` to retain that distinction.
+- Declare `response=` for serialized output. Return a value directly for a single default status, or use `Status(code, body)` with the matching `response` mapping. For an empty response, declare the status with `None` and return `Status(code, None)`. See [error and response contracts](references/error-contracts.md) when mapping domain exceptions, changing error payloads, or adding response headers.
+- Apply the caller's access scope before optional `FilterSchema` filters and pagination. Map client-controlled sorting to allowed fields and add a tie-breaker where needed. With `@paginate`, keep `response=list[Out]` and let the paginator build the envelope. Preserve the existing envelope and ordering when changing a paginator.
 
-**2. Response Serialization:**
-- **Schema Modeling**: Utilizing `ModelSchema` for direct Django model mapping.
-- **Response Control**: Defining status-code-specific responses (e.g., `{201: SuccessOut, 403: ErrorOut}`).
-- **Optimization**: Implementing built-in Pagination and custom Response Renderers.
+## Choose execution and access patterns
 
-**3. API Architecture:**
-- **Modular Routing**: Using `Router` to decouple business domains.
-- **Dependency Injection**: Implementing reusable authentication and logic injection.
+- Match sync or async operation style to the project's dependencies. In async views, await ORM operations that hit the database, and eager-load relations that response serialization reads. Keep transactional work together in a synchronous `transaction.atomic()` function and call it with `sync_to_async` from async code.
+- Configure authentication through `auth=` and use `request.auth` according to the authenticator's return type. Enforce object-level access within the queryset or service. For browser session or cookie authentication, preserve CSRF checks on unsafe methods and use a safe token bootstrap if the client needs one.
+- Test operation behavior with `ninja.testing.TestClient` or `TestAsyncClient`. Use Django's test client through the URLconf for middleware and sessions, with `enforce_csrf_checks=True` when testing CSRF. Use the [testing examples](references/testing.md) for targeted HTTP and OpenAPI assertions.
 
-## Instructions
+## Examples
 
-1.  **Schema-First Design**: Always define Pydantic Schemas for data exchange. Use `ModelSchema` to map Django models, explicitly controlling field exposure via `model_fields` or `model_exclude`.
-2.  **Async Integration**: Prefer `async def` for I/O-bound view functions, ensuring compatibility with Django’s asynchronous ORM features.
-3.  **Standardized Error Handling**: Avoid manual JSON error responses. Use `ninja.errors.HttpError` or register global `exception_handlers` for consistent API error contracts.
-4.  **Injected Security**: Do not manually verify users within views. Use the `auth` parameter in `Router` or `NinjaAPI` to enforce authentication via dependency injection.
-5.  **Documentation Standards**: Every endpoint must include a docstring and use `tags` to maintain a clean and navigable Swagger UI.
-
-## Best Practices
-
-- **Naming**: Suffix schema classes with `In` or `Out` (e.g., `UserIn`, `UserOut`) to clarify data flow.
-- **Status Codes**: Be explicit with HTTP status codes (e.g., return `201` for successful creation).
-- **Logic Separation**: Keep view functions thin; move complex business logic to a dedicated `services.py` layer.
-
-## Reference Templates
-
-**Refer to `snippets/schema.py` for the ModelSchema definitions and field naming.**
-- Standard Pydantic Schema (Non-Model based)
-- Model-based Schemas
-- Advanced Filtering/Search Schema
-- Auth/Token Schemas
-
-**Refer to `snippets/crud_async.py` for the standard implementation of:**
-- Async CRUD operations.
-- Multi-status code handling (201, 204, 404).
-- Integration with Django 5.0+ Async ORM.
-
-**Refer to `snippets/auth.py` Implementations for APIKey, JWT, and dependency-based security.**
-- API Key Authentication (e.g., for Internal Service-to-Service)
-- JWT / Bearer Token Authentication (Standard Web Auth)
-- Role-Based Access Control (RBAC) Pattern
-
-**Refer to `snippets/ninja_jwt.py` for integration with `django-ninja-jwt`.**
-- Detailed `NINJA_JWT` configuration (Rotation, Blacklisting).
-- Synchronous and Asynchronous JWT authentication patterns.
-- Custom JWT-based API Key header implementations.
-
-**Refer to `snippets/csrf.py` for CSRF protection patterns in Django Ninja.**
-- CSRF exemption and validation patterns.
-- Integration with frontend CSRF tokens.
-
-**Refer to `snippets/comparison.py` for comparisons between anti-patterns and optimized code.**
-- Response Handling
-- Async Usage
-- Error Handling
-- Authentication
-
-**Refer to `snippets/pagination.py` for apply pagination to a function - just apply paginate decorator:**
-- Default (LimitOffset): @paginate
-- Page Number: @paginate(PageNumberPagination)
-- Cursor: @paginate(CursorPagination)
-- Custom: Create a class inheriting from PaginationBase and use @paginate(CustomPagination)
-
-**Refer to `snippets/throttles.py` for implementing API rate limiting and throttling:**
-- Global Throttling
-- Router-Level Throttling
-- Endpoint-Level Throttling
-- 💡 Rate Format Guide
-- 🛠️ How to Test Your Rate Limiting?
-
----
+- [Schemas](snippets/schemas.py) and [async CRUD](snippets/crud_async.py) cover model field exposure, filtering, nested relations, status responses, and partial updates. Adapt the model imports and fields to the target app.
+- [Pagination](snippets/pagination.py) covers limit/offset, page number, cursor, and custom envelopes.
+- [Authentication](snippets/auth.py), [JWT](snippets/ninja_jwt.py), [CSRF](snippets/csrf.py), and [throttling](snippets/throttles.py) cover credential handling, session protection, and rate limits.
+- [Operation examples](snippets/comparison.py) show declared response contracts, equivalent sync and async list views, and owner-scoped session authentication.

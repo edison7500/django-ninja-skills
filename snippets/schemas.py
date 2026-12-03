@@ -1,62 +1,57 @@
-# from datetime import datetime
-# from typing import List, Optional
-# from uuid import UUID
-from ninja import Schema, ModelSchema
+"""Schemas for a project with Product and Category Django models."""
 
-# from pydantic import Field, validator
-from .models import Product, Category
+from decimal import Decimal
+from typing import Annotated
+
+from ninja import Field, FilterLookup, FilterSchema, ModelSchema, Schema
+from typing_extensions import TypedDict
+
+from .models import Category, Product
 
 
-# 1. Standard Pydantic Schema (Non-Model based)
 class Message(Schema):
-    """Simple message schema for API responses like errors."""
-
     message: str
     code: str | None = None
 
 
-# 2. Model-based Schemas
 class CategoryOut(ModelSchema):
-    """Schema for Category, mapped directly from Django Model."""
-
-    class Config:
+    class Meta:
         model = Category
-        model_fields = ["id", "name", "slug"]
+        fields = ["id", "name", "slug"]
 
 
-class ProductIn(ModelSchema):
-    """
-    Input Schema for creating/updating a Product.
-    Explicitly excludes system-generated fields like id and timestamps.
-    """
+ProductPrice = Annotated[Decimal, Field(ge=0)]
+InventoryCount = Annotated[int, Field(ge=0)]
+CategoryId = Annotated[int, Field(gt=0)]
 
-    category_id: int = Field(..., description="The ID of the related category")
-    status: Product.Status = Field(
-        ...,
-        description="product status",
-        examples=[Product.Status.ACTIVE],
-    )
 
-    class Config:
-        model = Product
-        model_fields = ["name", "description", "price", "inventory_count"]
+class ProductIn(Schema):
+    name: str
+    description: str = ""
+    price: ProductPrice
+    inventory_count: InventoryCount
+    category_id: CategoryId
+    status: Product.Status
+
+
+class ProductPatch(TypedDict, total=False):
+    """Each field may be omitted and must pass validation when present."""
+
+    name: str
+    description: str
+    price: ProductPrice
+    inventory_count: InventoryCount
+    category_id: CategoryId
+    status: Product.Status
 
 
 class ProductOut(ModelSchema):
-    """
-    Output Schema for Product.
-    Includes nested data and custom computed fields.
-    """
-
-    # Nested relationship
-    category: CategoryOut | None = Field(None, description="product category")
-
-    # Custom field not directly in model_fields (calculated or alias)
+    category: CategoryOut | None = None
     is_in_stock: bool
 
-    class Config:
+    class Meta:
         model = Product
-        model_fields = [
+        fields = [
             "id",
             "name",
             "description",
@@ -66,29 +61,21 @@ class ProductOut(ModelSchema):
             "created_at",
         ]
 
-    # Resolver for custom fields (Ninja's way to handle extra logic)
     @staticmethod
     def resolve_is_in_stock(obj):
         return obj.inventory_count > 0
 
 
-# 3. Advanced Filtering/Search Schema
-class ProductFilter(Schema):
-    """Schema for query parameters in list views."""
-
-    query: str | None = None
-    category_id: int | None = None
-    status: Product.Status = Field(
-        ...,
-        description="product status",
-        examples=[Product.Status.ACTIVE],
-    )
-    min_price: float | None = Field(None, ge=0)
-    max_price: float | None = None
-    order_by: str = "created_at"
+class ProductFilter(FilterSchema):
+    query: Annotated[
+        str | None, FilterLookup(["name__icontains", "description__icontains"])
+    ] = None
+    category_id: int | None = Field(None, gt=0)
+    status: Product.Status | None = None
+    min_price: Annotated[Decimal | None, FilterLookup("price__gte")] = Field(None, ge=0)
+    max_price: Annotated[Decimal | None, FilterLookup("price__lte")] = Field(None, ge=0)
 
 
-# 4. Auth/Token Schemas
 class TokenOut(Schema):
     access_token: str
     token_type: str = "bearer"

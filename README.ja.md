@@ -9,6 +9,8 @@
 
 このプロジェクトは、Python 3.10+ のタイプヒントと Pydantic を使用して RESTful API を開発するための包括的なガイドです。[Django Ninja](https://django-ninja.dev/) の 3 つの柱である「非同期並行処理」、「自動ドキュメント化」、「厳格なタイプセーフ」の習得に焦点を当てています。
 
+サンプルは Django Ninja 1.8 と Pydantic 2 を対象にしています。[スキルの説明](SKILL.md)と[バージョンおよびアップグレード情報](references/version-upgrades.md)も参照してください。
+
 ## 🚀 コアコンピテンシー
 
 1. 高度なデータ処理
@@ -30,8 +32,8 @@
 | カテゴリ | 標準操作手順 (SOP) | 
 |---	|---	|
 | 設計 | スキーマ優先: データ交換には常に Pydantic Schemas を定義する。|
-| 並行処理 | 非同期統合: I/O 拘束型のビューには ```async def``` を優先し、Django 5.0+ ORM を使用する。|
-| エラー | 標準化された契約: 一貫したエラーレスポンスのために ```ninja.errors.HttpError``` を使用する。|
+| 並行処理 | 依存先が非同期処理に対応している場合は非同期ビューを使い、レスポンスで参照する関連データを事前に取得する。|
+| エラー | API のエラー形式を維持し、独自のステータスコードは `response=` に宣言する。|
 | セキュリティ | 注入による保護: ```Router``` または ```NinjaAPI``` の ```auth``` パラメータを介して認証を強制する。 |
 | クリーンコード | 命名規則: スキーマクラスに ```In``` または ```Out``` サフィックスを付ける (例: ```UserIn```, ```UserOut```)。 |
 | 構造 | シンビュー: ロジックは API ハンドラーではなく、専用の ```services.py``` レイヤーに保持する。| 
@@ -44,7 +46,10 @@
 * 📂 [Async CRUD](snippets/crud_async.py): async def とモダンな Django ORM コールのパターン。
 * 📂 [Authentication](snippets/auth.py): APIKey, JWT, および依存ベースのセキュリティ実装。
 * 📂 [JWT 認証 (Ninja-JWT)](snippets/ninja_jwt.py): 高度な JWT 実装パターン。
-* 📂 [CSRF 保護](snippets/csrf.py): CSRF 免除および検証のパターン。
-* 📂 [Quality Benchmarks](snippets/comparison.py): アンチパターンと最適化されたコードの比較。
+* 📂 [CSRF 保護](snippets/csrf.py)では、セッション認証と CSRF トークンの取得方法を扱います。
+* 📂 [ページネーション](snippets/pagination.py)と[レート制限](snippets/throttles.py)では、一覧エンドポイントとリクエスト数の制限を扱います。
+* 📂 [エンドポイントの例](snippets/comparison.py)では、レスポンスの仕様、同期・非同期ビュー、所有者に限定したアクセスを扱います。
+* 📂 [プロジェクトへの組み込み](references/project-integration.md)では、URLconf、ルーターの登録、URL 名、API のバージョン管理を扱います。
+* 📂 [ファイルアップロード](snippets/uploads.py)、[エラーレスポンス](references/error-contracts.md)、[テスト](references/testing.md)では、multipart リクエスト、例外処理、HTTP と OpenAPI の検証を扱います。
 
 ---

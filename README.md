@@ -11,6 +11,8 @@
 
 This project serves as a comprehensive guide for developing RESTful APIs using Python 3.10+ type hints and Pydantic. It focuses on mastering the three pillars of [Django Ninja](https://django-ninja.dev/): Asynchronous concurrency, Automated documentation, and Strict type safety.
 
+The skill examples target Django Ninja 1.8 and Pydantic 2. See the [skill instructions](SKILL.md) and [version and upgrade notes](references/version-upgrades.md).
+
 ## 🚀 Core Competencies
 
 1. Advanced Data Handling
@@ -32,8 +34,8 @@ This project serves as a comprehensive guide for developing RESTful APIs using P
 |Category|Standard Operating Procedure| 
 |---	|---	|
 |Design |Schema-First: Always define Pydantic Schemas for data exchange.|
-|Concurrency |Async Integration: Prefer ```async def``` for I/O-bound views and use Django 5.0+ ORM.|
-|Errors |Standardized Contracts: Use ```ninja.errors.HttpError``` for consistent error responses.|
+|Concurrency |Use async views with async-compatible dependencies and eager-load relations used in the response.|
+|Errors |Preserve the API's error contract and declare custom statuses in `response=`.|
 |Security |Injected Protection: Enforce auth via the ```auth``` parameter in ```Router``` or ```NinjaAPI```. |
 |Clean Code |Naming Conventions: Suffix schema classes with ```In``` or ```Out``` (e.g., ```UserIn```, ```UserOut```). |
 |Structure |Thin Views: Keep logic in a dedicated ```services.py``` layer, not in the API handler.| 
@@ -46,7 +48,10 @@ When contributing or generating code, adhere to the patterns established in thes
 * 📂 [Async CRUD](snippets/crud_async.py): Patterns for async def and modern Django ORM calls.
 * 📂 [Authentication](snippets/auth.py): Implementations for APIKey, JWT, and dependency-based security.
 * 📂 [JWT Auth (Ninja-JWT)](snippets/ninja_jwt.py): Advanced JWT implementation patterns.
-* 📂 [CSRF Protection](snippets/csrf.py): Patterns for CSRF exemption and validation.
-* 📂 [Quality Benchmarks](snippets/comparison.py): Comparisons between anti-patterns and optimized code.
+* 📂 [CSRF Protection](snippets/csrf.py): Session authentication and CSRF token setup.
+* 📂 [Pagination](snippets/pagination.py) and [Throttling](snippets/throttles.py) for list endpoints and request rate limits.
+* 📂 [Operation examples](snippets/comparison.py) show response contracts, sync and async views, and owner-scoped access.
+* 📂 [Project integration](references/project-integration.md) covers URLconf, router mounts, named routes, and API versioning.
+* 📂 [Uploads](snippets/uploads.py), [error contracts](references/error-contracts.md), and [testing](references/testing.md) cover multipart requests, exception handlers, and HTTP and OpenAPI checks.
 
 ---
